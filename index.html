@@ -1,0 +1,1729 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Advanced Scientific Calculator (Single Page)</title>
+
+  <!-- Modern, highly legible fonts (falls back to system fonts if unavailable) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+
+  <style>
+    :root{
+      /* Palette */
+      --bg: #0b1220;
+      --surface: #0f1a2b;
+      --surface2: #111f34;
+      --elev: #12233b;
+      --text: #e9eef7;
+      --muted: rgba(233,238,247,.72);
+      --border: rgba(233,238,247,.12);
+
+      --primary: #2f6fed;
+      --primary2: #1f4fb8;
+      --success: #16a34a;
+      --danger: #dc2626;
+      --warning: #f59e0b;
+
+      --shadow-sm: 0 1px 0 rgba(0,0,0,.22), 0 8px 18px rgba(0,0,0,.22);
+      --shadow-md: 0 1px 0 rgba(0,0,0,.25), 0 18px 40px rgba(0,0,0,.28);
+
+      --radius-lg: 18px;
+      --radius-md: 14px;
+      --radius-sm: 12px;
+
+      --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono","Courier New", monospace;
+      --sans: "Inter", ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial;
+    }
+
+    [data-theme="light"]{
+      --bg: #f6f8fc;
+      --surface: #ffffff;
+      --surface2: #f5f7fb;
+      --elev: #ffffff;
+      --text: #0b1220;
+      --muted: rgba(11,18,32,.66);
+      --border: rgba(11,18,32,.12);
+
+      --shadow-sm: 0 1px 0 rgba(0,0,0,.05), 0 10px 18px rgba(16,24,40,.08);
+      --shadow-md: 0 1px 0 rgba(0,0,0,.06), 0 18px 40px rgba(16,24,40,.12);
+    }
+
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{
+      margin:0;
+      font-family:var(--sans);
+      color:var(--text);
+      background:
+        linear-gradient(to bottom, rgba(47,111,237,.10), transparent 35%),
+        radial-gradient(1200px 900px at 12% 10%, rgba(47,111,237,.12), transparent 55%),
+        radial-gradient(900px 700px at 90% 20%, rgba(22,163,74,.09), transparent 55%),
+        var(--bg);
+      display:flex;
+      justify-content:center;
+      padding:22px;
+    }
+    /* Subtle scientific grid */
+    body::before{
+      content:"";
+      position:fixed; inset:0;
+      pointer-events:none;
+      background:
+        linear-gradient(rgba(255,255,255,.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255,255,255,.03) 1px, transparent 1px);
+      background-size: 28px 28px;
+      opacity:.35;
+      mix-blend-mode: overlay;
+    }
+    [data-theme="light"] body::before{ opacity:.20; mix-blend-mode: multiply; }
+
+    .app{
+      width:min(1180px, 100%);
+      display:grid;
+      grid-template-rows:auto auto 1fr;
+      gap:14px;
+      position:relative;
+      isolation:isolate;
+    }
+
+    header{
+      background:var(--surface);
+      border:1px solid var(--border);
+      border-radius:var(--radius-lg);
+      box-shadow:var(--shadow-md);
+      padding:16px 18px;
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:14px;
+    }
+
+    .brand{
+      display:flex;
+      align-items:center;
+      gap:12px;
+      min-width:0;
+    }
+    .mark{
+      width:40px;height:40px;border-radius:12px;
+      background:
+        linear-gradient(135deg, rgba(47,111,237,.95), rgba(47,111,237,.35)),
+        radial-gradient(18px 18px at 30% 30%, rgba(255,255,255,.85), transparent 60%);
+      box-shadow: 0 12px 26px rgba(47,111,237,.24);
+      border:1px solid rgba(255,255,255,.10);
+      flex:0 0 auto;
+    }
+    [data-theme="light"] .mark{
+      border-color: rgba(11,18,32,.10);
+      box-shadow: 0 12px 26px rgba(47,111,237,.18);
+    }
+
+    .titles{min-width:0}
+    .titles h1{
+      margin:0;
+      font-size:14px;
+      font-weight:700;
+      letter-spacing:.2px;
+      line-height:1.2;
+    }
+    .titles p{
+      margin:4px 0 0;
+      font-size:12px;
+      color:var(--muted);
+      white-space:nowrap;
+      overflow:hidden;
+      text-overflow:ellipsis;
+    }
+
+    .actions{
+      display:flex;
+      align-items:center;
+      gap:10px;
+      flex-wrap:wrap;
+      justify-content:flex-end;
+    }
+
+    /* Buttons / interactive */
+    .btn, .tab, .key{
+      appearance:none;
+      border:1px solid var(--border);
+      background:transparent;
+      color:var(--text);
+      border-radius:12px;
+      cursor:pointer;
+      user-select:none;
+      transition:
+        transform .06s ease,
+        background .18s ease,
+        border-color .18s ease,
+        box-shadow .18s ease,
+        opacity .18s ease;
+      position:relative;
+      overflow:hidden; /* for ripple */
+    }
+
+    .btn{
+      padding:10px 12px;
+      font-size:12.5px;
+      font-weight:600;
+      background:linear-gradient(180deg, rgba(255,255,255,.04), rgba(255,255,255,.02));
+    }
+    [data-theme="light"] .btn{
+      background:linear-gradient(180deg, rgba(11,18,32,.03), rgba(11,18,32,.015));
+    }
+
+    .btn:hover{ border-color: color-mix(in oklab, var(--border), var(--primary) 35%); }
+    .btn:active{ transform:translateY(1px) scale(.99); }
+
+    .btn.primary{
+      border-color: color-mix(in oklab, var(--primary), transparent 55%);
+      background: linear-gradient(180deg, color-mix(in oklab, var(--primary), transparent 82%), rgba(255,255,255,.02));
+      box-shadow: 0 0 0 0 rgba(47,111,237,0);
+    }
+    .btn.primary:hover{
+      box-shadow: 0 0 0 4px color-mix(in oklab, var(--primary), transparent 86%);
+    }
+
+    .btn.danger{
+      border-color: color-mix(in oklab, var(--danger), transparent 58%);
+      background: linear-gradient(180deg, color-mix(in oklab, var(--danger), transparent 88%), rgba(255,255,255,.02));
+    }
+
+    .btn:focus-visible, .tab:focus-visible, .key:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible{
+      outline: none;
+      box-shadow: 0 0 0 4px color-mix(in oklab, var(--primary), transparent 82%);
+      border-color: color-mix(in oklab, var(--primary), transparent 45%);
+    }
+
+    .btn[disabled]{opacity:.55; cursor:not-allowed; transform:none}
+
+    /* Loading spinner for buttons */
+    .btn.is-loading{
+      color:transparent;
+      pointer-events:none;
+    }
+    .btn.is-loading::after{
+      content:"";
+      position:absolute;
+      inset:0;
+      margin:auto;
+      width:16px;height:16px;
+      border-radius:999px;
+      border:2px solid color-mix(in oklab, var(--text), transparent 65%);
+      border-top-color: var(--primary);
+      animation: spin .65s linear infinite;
+    }
+
+    @keyframes spin { to { transform:rotate(360deg); } }
+
+    /* Ripple */
+    .ripple{
+      position:absolute;
+      border-radius:999px;
+      transform:translate(-50%,-50%);
+      pointer-events:none;
+      background: color-mix(in oklab, var(--primary), transparent 78%);
+      width:12px;height:12px;
+      opacity:.9;
+      animation: ripple .55s ease-out forwards;
+    }
+    @keyframes ripple{
+      from { opacity:.7; transform:translate(-50%,-50%) scale(1); }
+      to   { opacity:0;  transform:translate(-50%,-50%) scale(16); }
+    }
+
+    nav{
+      background:var(--surface);
+      border:1px solid var(--border);
+      border-radius:var(--radius-lg);
+      box-shadow:var(--shadow-sm);
+      padding:10px;
+      display:flex;
+      gap:10px;
+      flex-wrap:wrap;
+      align-items:center;
+    }
+
+    .tab{
+      padding:10px 12px;
+      border-radius:999px;
+      font-size:12.5px;
+      font-weight:700;
+      letter-spacing:.2px;
+      background: rgba(255,255,255,.03);
+    }
+    [data-theme="light"] .tab{ background: rgba(11,18,32,.03); }
+
+    .tab[aria-selected="true"]{
+      border-color: color-mix(in oklab, var(--primary), transparent 52%);
+      background: color-mix(in oklab, var(--primary), transparent 86%);
+      box-shadow: 0 0 0 4px color-mix(in oklab, var(--primary), transparent 88%);
+    }
+
+    main{
+      display:grid;
+      grid-template-columns: 1.35fr .65fr;
+      gap:14px;
+      align-items:start;
+      min-height:0;
+    }
+    @media (max-width: 980px){
+      main{ grid-template-columns:1fr; }
+    }
+
+    .card{
+      background:var(--surface);
+      border:1px solid var(--border);
+      border-radius:var(--radius-lg);
+      box-shadow:var(--shadow-sm);
+      overflow:hidden;
+      min-height:0;
+    }
+    .card .head{
+      padding:14px 16px;
+      border-bottom:1px solid var(--border);
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:12px;
+    }
+    .card .head h2{
+      margin:0;
+      font-size:13px;
+      font-weight:800;
+      letter-spacing:.2px;
+    }
+    .card .body{ padding:14px 16px; }
+
+    .meta{
+      font-size:12px;
+      color:var(--muted);
+      white-space:nowrap;
+    }
+
+    .row{
+      display:grid;
+      grid-template-columns:1fr 1fr;
+      gap:12px;
+    }
+    @media (max-width: 640px){
+      .row{ grid-template-columns:1fr; }
+    }
+
+    /* Calculator */
+    .display{
+      border:1px solid var(--border);
+      border-radius:var(--radius-md);
+      background: var(--surface2);
+      padding:12px 12px;
+      display:flex;
+      flex-direction:column;
+      gap:8px;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.04);
+    }
+    [data-theme="light"] .display{
+      background: var(--surface2);
+      box-shadow: inset 0 1px 0 rgba(11,18,32,.05);
+    }
+
+    .expr{
+      font-family:var(--mono);
+      font-size:14px;
+      color:color-mix(in oklab, var(--text), transparent 5%);
+      overflow:auto hidden;
+      white-space:nowrap;
+      padding-bottom:2px;
+    }
+    .result{
+      display:flex;
+      align-items:flex-end;
+      justify-content:space-between;
+      gap:12px;
+    }
+    .result .value{
+      font-family:var(--mono);
+      font-size: clamp(18px, 3.1vw, 22px);
+      font-weight:600;
+      line-height:1.15;
+      overflow:hidden;
+      text-overflow:ellipsis;
+      white-space:nowrap;
+      max-width:100%;
+    }
+
+    .status{
+      font-size:12px;
+      color:var(--muted);
+    }
+
+    .toolbar{
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:12px;
+      flex-wrap:wrap;
+    }
+
+    .seg{
+      display:flex;
+      border:1px solid var(--border);
+      border-radius:999px;
+      overflow:hidden;
+      background: rgba(255,255,255,.02);
+    }
+    [data-theme="light"] .seg{ background: rgba(11,18,32,.02); }
+
+    .seg button{
+      border:0;
+      background:transparent;
+      color:var(--text);
+      padding:9px 12px;
+      font-size:12px;
+      font-weight:800;
+      letter-spacing:.2px;
+      cursor:pointer;
+      position:relative;
+      overflow:hidden;
+      transition: background .18s ease;
+    }
+    .seg button[aria-pressed="true"]{
+      background: color-mix(in oklab, var(--primary), transparent 86%);
+    }
+
+    .keypad{
+      display:grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap:10px;
+      margin-top:12px;
+    }
+    @media (max-width: 640px){
+      .keypad{ grid-template-columns: repeat(4, 1fr); }
+    }
+
+    .key{
+      padding:12px 10px;
+      border-radius:14px;
+      background: rgba(255,255,255,.03);
+      font-family:var(--mono);
+      font-size:13px;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.04);
+    }
+    [data-theme="light"] .key{
+      background: rgba(11,18,32,.03);
+      box-shadow: inset 0 1px 0 rgba(11,18,32,.05);
+    }
+    .key:hover{ border-color: color-mix(in oklab, var(--border), var(--primary) 25%); }
+    .key:active{ transform:translateY(1px) scale(.99); }
+
+    .key.op{
+      border-color: color-mix(in oklab, var(--primary), transparent 55%);
+      background: color-mix(in oklab, var(--primary), transparent 90%);
+    }
+    .key.fn{
+      border-color: color-mix(in oklab, var(--success), transparent 70%);
+      background: color-mix(in oklab, var(--success), transparent 93%);
+    }
+    .key.dng{
+      border-color: color-mix(in oklab, var(--danger), transparent 65%);
+      background: color-mix(in oklab, var(--danger), transparent 93%);
+    }
+    .key.equal{
+      grid-column: span 2;
+      border-color: color-mix(in oklab, var(--primary), transparent 45%);
+      background: linear-gradient(180deg, color-mix(in oklab, var(--primary), transparent 78%), color-mix(in oklab, var(--primary), transparent 90%));
+      font-weight:700;
+    }
+    .key.wide{ grid-column: span 2; }
+    .key.small{ font-size:12px; }
+
+    .hint{
+      margin-top:10px;
+      font-size:12px;
+      color:var(--muted);
+      line-height:1.45;
+    }
+    .hint code{
+      font-family:var(--mono);
+      font-size:12px;
+      padding:2px 6px;
+      border:1px solid var(--border);
+      border-radius:10px;
+      background: rgba(255,255,255,.03);
+    }
+    [data-theme="light"] .hint code{ background: rgba(11,18,32,.03); }
+
+    /* Right side */
+    .side{
+      display:grid;
+      gap:14px;
+      min-height:0;
+    }
+
+    .history{
+      max-height: 380px;
+      overflow:auto;
+      display:flex;
+      flex-direction:column;
+      gap:10px;
+      padding-right:6px;
+    }
+    .item{
+      border:1px solid var(--border);
+      background: rgba(255,255,255,.02);
+      border-radius:14px;
+      padding:10px 10px;
+      cursor:pointer;
+      transition: background .18s ease, transform .06s ease, border-color .18s ease;
+      position:relative;
+      overflow:hidden;
+    }
+    [data-theme="light"] .item{ background: rgba(11,18,32,.02); }
+    .item:hover{
+      border-color: color-mix(in oklab, var(--border), var(--primary) 25%);
+      background: color-mix(in oklab, var(--primary), transparent 94%);
+    }
+    .item:active{ transform: translateY(1px); }
+    .item .e{
+      font-family:var(--mono);
+      font-size:12px;
+      color:var(--muted);
+      overflow:hidden;text-overflow:ellipsis;white-space:nowrap
+    }
+    .item .r{
+      font-family:var(--mono);
+      font-size:13px;
+      margin-top:4px;
+      font-weight:600;
+    }
+
+    /* Forms */
+    .stack{display:grid; gap:12px}
+    .field{display:flex; flex-direction:column; gap:6px}
+    label{font-size:12px; color:var(--muted); font-weight:600}
+
+    input, select, textarea{
+      width:100%;
+      padding:10px 12px;
+      border-radius:12px;
+      border:1px solid var(--border);
+      background: var(--surface2);
+      color:var(--text);
+      outline:none;
+      font-size:13px;
+      transition: box-shadow .18s ease, border-color .18s ease, transform .06s ease;
+    }
+    textarea{min-height:92px; resize:vertical; font-family:var(--mono); font-size:12.5px}
+    input:active, select:active, textarea:active{ transform: translateY(1px); }
+
+    .out{
+      border:1px solid var(--border);
+      border-radius:14px;
+      background: var(--surface2);
+      padding:12px 12px;
+      font-family:var(--mono);
+      white-space:pre-wrap;
+      word-break:break-word;
+      min-height:54px;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.04);
+      position:relative;
+    }
+
+    /* Output flash feedback */
+    .out.flash{
+      animation: flash .55s ease-out;
+    }
+    @keyframes flash{
+      from{ box-shadow: 0 0 0 0 color-mix(in oklab, var(--primary), transparent 80%), inset 0 1px 0 rgba(255,255,255,.04); }
+      40%{ box-shadow: 0 0 0 5px color-mix(in oklab, var(--primary), transparent 86%), inset 0 1px 0 rgba(255,255,255,.04); }
+      to{ box-shadow: inset 0 1px 0 rgba(255,255,255,.04); }
+    }
+
+    /* Views */
+    .view{display:none}
+    .view.active{display:block}
+
+    /* Toast (confirmation / errors) */
+    .toast{
+      position:fixed;
+      top:16px;
+      right:16px;
+      left:auto;
+      max-width:min(520px, calc(100vw - 32px));
+      border-radius:14px;
+      padding:10px 12px;
+      border:1px solid var(--border);
+      background: color-mix(in oklab, var(--surface), black 10%);
+      box-shadow:var(--shadow-md);
+      opacity:0;
+      transform: translateY(-6px);
+      pointer-events:none;
+      transition: opacity .18s ease, transform .18s ease;
+      font-size:12.5px;
+      display:flex;
+      align-items:center;
+      gap:10px;
+    }
+    [data-theme="light"] .toast{ background: color-mix(in oklab, var(--surface), black 2%); }
+
+    .toast.show{
+      opacity:1;
+      transform: translateY(0);
+    }
+    .toast .dot{
+      width:10px;height:10px;border-radius:999px;
+      background: var(--primary);
+      flex: 0 0 auto;
+      box-shadow: 0 0 0 4px color-mix(in oklab, var(--primary), transparent 85%);
+    }
+    .toast[data-type="success"] .dot{ background: var(--success); box-shadow: 0 0 0 4px color-mix(in oklab, var(--success), transparent 85%); }
+    .toast[data-type="error"] .dot{ background: var(--danger); box-shadow: 0 0 0 4px color-mix(in oklab, var(--danger), transparent 85%); }
+    .toast .msg{ overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+
+    .kbd{
+      font-family:var(--mono);
+      border:1px solid var(--border);
+      padding:1px 6px;
+      border-radius:10px;
+      background: rgba(255,255,255,.03);
+      font-size:12px;
+      color:var(--text);
+    }
+    [data-theme="light"] .kbd{ background: rgba(11,18,32,.03); }
+
+    .chip{
+      display:flex;
+      align-items:center;
+      gap:8px;
+      padding:10px 12px;
+      border:1px solid var(--border);
+      border-radius:999px;
+      background: rgba(255,255,255,.02);
+      color:var(--text);
+      user-select:none;
+      font-size:12px;
+      font-weight:600;
+    }
+    [data-theme="light"] .chip{ background: rgba(11,18,32,.02); }
+    .chip small{ color:var(--muted); font-weight:600 }
+  </style>
+</head>
+
+<body>
+  <div class="app" id="app" data-theme="dark">
+    <header>
+      <div class="brand">
+        <div class="mark" aria-hidden="true"></div>
+        <div class="titles">
+          <h1>Advanced Scientific Calculator</h1>
+          <p>Calculator · Converters · Engineering tools — clean, minimal, responsive</p>
+        </div>
+      </div>
+
+      <div class="actions">
+        <div class="chip" title="Keyboard shortcuts">
+          <small>Keys</small>
+          <span class="kbd">Enter</span><small>=</small>
+          <span class="kbd">Backspace</span><small>del</small>
+          <span class="kbd">Esc</span><small>clear</small>
+        </div>
+        <button class="btn" id="themeBtn" type="button">Toggle theme</button>
+      </div>
+    </header>
+
+    <nav role="tablist" aria-label="Sections">
+      <button class="tab" role="tab" aria-selected="true" data-tab="calc" type="button">Calculator</button>
+      <button class="tab" role="tab" aria-selected="false" data-tab="conv" type="button">Converters</button>
+      <button class="tab" role="tab" aria-selected="false" data-tab="tools" type="button">Tools</button>
+    </nav>
+
+    <main>
+      <!-- LEFT -->
+      <section class="card">
+        <div class="head">
+          <h2 id="sectionTitle">Calculator</h2>
+          <div class="toolbar">
+            <div class="seg" role="group" aria-label="Angle mode">
+              <button id="degBtn" aria-pressed="true" type="button">DEG</button>
+              <button id="radBtn" aria-pressed="false" type="button">RAD</button>
+            </div>
+            <div class="seg" role="group" aria-label="Format mode">
+              <button id="fmtNormBtn" aria-pressed="true" type="button">Normal</button>
+              <button id="fmtSciBtn" aria-pressed="false" type="button">Sci</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="body">
+          <!-- Calculator view -->
+          <div class="view active" id="view-calc">
+            <div class="display" aria-live="polite">
+              <div class="expr" id="expr"></div>
+              <div class="result">
+                <div class="value" id="res">0</div>
+                <div class="status" id="status">Ready</div>
+              </div>
+            </div>
+
+            <div class="keypad" id="keypad">
+              <button class="key fn" data-insert="sin(" type="button">sin</button>
+              <button class="key fn" data-insert="cos(" type="button">cos</button>
+              <button class="key fn" data-insert="tan(" type="button">tan</button>
+              <button class="key fn small" data-insert="asin(" type="button">asin</button>
+              <button class="key fn small" data-insert="acos(" type="button">acos</button>
+              <button class="key fn small" data-insert="atan(" type="button">atan</button>
+
+              <button class="key fn" data-insert="ln(" type="button">ln</button>
+              <button class="key fn" data-insert="log(" type="button">log</button>
+              <button class="key fn" data-insert="sqrt(" type="button">sqrt</button>
+              <button class="key fn" data-insert="abs(" type="button">abs</button>
+              <button class="key fn" data-insert="exp(" type="button">exp</button>
+              <button class="key fn" data-insert="(" type="button">(</button>
+
+              <button class="key fn" data-insert="pi" type="button">pi</button>
+              <button class="key fn" data-insert="e" type="button">e</button>
+              <button class="key op" data-insert="^" type="button">^</button>
+              <button class="key op" data-insert=")" type="button">)</button>
+              <button class="key dng" data-action="back" type="button">del</button>
+              <button class="key dng" data-action="clear" type="button">clear</button>
+
+              <button class="key" data-insert="7" type="button">7</button>
+              <button class="key" data-insert="8" type="button">8</button>
+              <button class="key" data-insert="9" type="button">9</button>
+              <button class="key op" data-insert="/" type="button">/</button>
+              <button class="key fn" data-insert="!" type="button">!</button>
+              <button class="key fn small" data-action="ans" type="button">ANS</button>
+
+              <button class="key" data-insert="4" type="button">4</button>
+              <button class="key" data-insert="5" type="button">5</button>
+              <button class="key" data-insert="6" type="button">6</button>
+              <button class="key op" data-insert="*" type="button">*</button>
+              <button class="key fn small" data-insert="1e" type="button">×10^</button>
+              <button class="key fn small" data-action="neg" type="button">±</button>
+
+              <button class="key" data-insert="1" type="button">1</button>
+              <button class="key" data-insert="2" type="button">2</button>
+              <button class="key" data-insert="3" type="button">3</button>
+              <button class="key op" data-insert="-" type="button">-</button>
+              <button class="key fn small" data-insert="%" type="button">%</button>
+              <button class="key fn small" data-action="copy" type="button">copy</button>
+
+              <button class="key wide" data-insert="0" type="button">0</button>
+              <button class="key" data-insert="." type="button">.</button>
+              <button class="key op" data-insert="+" type="button">+</button>
+              <button class="key equal" data-action="eval" type="button">=</button>
+            </div>
+
+            <div class="hint">
+              Supports <code>+</code> <code>-</code> <code>*</code> <code>/</code> <code>^</code>, parentheses,
+              factorial <code>!</code>, percent <code>%</code>, and functions
+              <code>sin cos tan asin acos atan ln log sqrt abs exp</code>.
+              Implicit multiply works: <code>2(3+4)</code>, <code>2pi</code>.
+            </div>
+          </div>
+
+          <!-- Converters view -->
+          <div class="view" id="view-conv">
+            <div class="stack">
+              <div class="row">
+                <div class="field">
+                  <label for="convCat">Category</label>
+                  <select id="convCat"></select>
+                </div>
+                <div class="field">
+                  <label for="convValue">Value</label>
+                  <input id="convValue" inputmode="decimal" placeholder="Enter a number…" />
+                </div>
+              </div>
+
+              <div class="row">
+                <div class="field">
+                  <label for="convFrom">From</label>
+                  <select id="convFrom"></select>
+                </div>
+                <div class="field">
+                  <label for="convTo">To</label>
+                  <select id="convTo"></select>
+                </div>
+              </div>
+
+              <div class="row">
+                <button class="btn primary" id="convBtn" type="button">Convert</button>
+                <button class="btn" id="convSwap" type="button">Swap</button>
+              </div>
+
+              <div class="field">
+                <label>Result</label>
+                <div class="out" id="convOut">—</div>
+              </div>
+
+              <div class="hint">
+                Temperature uses exact formulas; other categories use scale factors. Results update live as you edit.
+              </div>
+            </div>
+          </div>
+
+          <!-- Tools view -->
+          <div class="view" id="view-tools">
+            <div class="stack">
+
+              <section class="card" style="box-shadow:none;">
+                <div class="head">
+                  <h2>Quadratic Solver</h2>
+                  <div class="meta">Solve: ax² + bx + c = 0</div>
+                </div>
+                <div class="body">
+                  <div class="row">
+                    <div class="field">
+                      <label for="qa">a</label>
+                      <input id="qa" inputmode="decimal" placeholder="e.g. 1" />
+                    </div>
+                    <div class="field">
+                      <label for="qb">b</label>
+                      <input id="qb" inputmode="decimal" placeholder="e.g. -3" />
+                    </div>
+                  </div>
+                  <div class="row">
+                    <div class="field">
+                      <label for="qc">c</label>
+                      <input id="qc" inputmode="decimal" placeholder="e.g. 2" />
+                    </div>
+                    <div class="field" style="justify-content:flex-end;">
+                      <label>&nbsp;</label>
+                      <button class="btn primary" id="quadBtn" type="button">Solve</button>
+                    </div>
+                  </div>
+                  <div class="field">
+                    <label>Output</label>
+                    <div class="out" id="quadOut">—</div>
+                  </div>
+                </div>
+              </section>
+
+              <section class="card" style="box-shadow:none;">
+                <div class="head">
+                  <h2>Stats</h2>
+                  <div class="meta">Mean · Median · Std Dev</div>
+                </div>
+                <div class="body">
+                  <div class="field">
+                    <label for="statsIn">Numbers (comma/space separated)</label>
+                    <textarea id="statsIn" placeholder="e.g. 1, 2, 2, 3, 10"></textarea>
+                  </div>
+                  <div class="row">
+                    <button class="btn primary" id="statsBtn" type="button">Compute</button>
+                    <button class="btn" id="statsClear" type="button">Clear</button>
+                  </div>
+                  <div class="field">
+                    <label>Output</label>
+                    <div class="out" id="statsOut">—</div>
+                  </div>
+                </div>
+              </section>
+
+              <section class="card" style="box-shadow:none;">
+                <div class="head">
+                  <h2>Ohm’s Law</h2>
+                  <div class="meta">V = I·R</div>
+                </div>
+                <div class="body">
+                  <div class="row">
+                    <div class="field">
+                      <label for="ov">Voltage (V)</label>
+                      <input id="ov" inputmode="decimal" placeholder="Leave one blank to solve" />
+                    </div>
+                    <div class="field">
+                      <label for="oi">Current (A)</label>
+                      <input id="oi" inputmode="decimal" placeholder="Leave one blank to solve" />
+                    </div>
+                  </div>
+                  <div class="row">
+                    <div class="field">
+                      <label for="or">Resistance (Ω)</label>
+                      <input id="or" inputmode="decimal" placeholder="Leave one blank to solve" />
+                    </div>
+                    <div class="field" style="justify-content:flex-end;">
+                      <label>&nbsp;</label>
+                      <button class="btn primary" id="ohmBtn" type="button">Solve</button>
+                    </div>
+                  </div>
+                  <div class="field">
+                    <label>Output</label>
+                    <div class="out" id="ohmOut">—</div>
+                  </div>
+                </div>
+              </section>
+
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- RIGHT -->
+      <aside class="side">
+        <section class="card">
+          <div class="head">
+            <h2>History</h2>
+            <div style="display:flex; gap:10px; align-items:center;">
+              <button class="btn" id="clearHistory" type="button">Clear</button>
+              <button class="btn" id="copyExpr" type="button">Copy expr</button>
+            </div>
+          </div>
+          <div class="body">
+            <div class="history" id="history"></div>
+            <div class="hint">Click an entry to load its expression.</div>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="head">
+            <h2>Quick Notes</h2>
+            <div class="meta">Instant feedback on click</div>
+          </div>
+          <div class="body">
+            <div class="out" id="notes">Try:
+  sin(30)   (DEG mode)
+  2(3+4)
+  5!
+  log(1000)
+  (1+2)^3
+
+Tip: use ×10^ (inserts "1e") for scientific notation.</div>
+          </div>
+        </section>
+      </aside>
+    </main>
+
+    <div class="toast" id="toast" data-type="info" role="status" aria-live="polite">
+      <div class="dot" aria-hidden="true"></div>
+      <div class="msg" id="toastMsg">—</div>
+    </div>
+  </div>
+
+<script>
+(() => {
+  const $ = (sel, el=document) => el.querySelector(sel);
+  const $$ = (sel, el=document) => Array.from(el.querySelectorAll(sel));
+
+  const app = $("#app");
+  const toast = $("#toast");
+  const toastMsg = $("#toastMsg");
+
+  let toastTimer = null;
+
+  function announce(message, type="info"){
+    // status line (calculator view)
+    const status = $("#status");
+    if (status) status.textContent = message;
+
+    toast.dataset.type = type;
+    toastMsg.textContent = message;
+    toast.classList.add("show");
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toast.classList.remove("show"), 950);
+  }
+
+  function flash(el){
+    if (!el) return;
+    el.classList.remove("flash");
+    // force reflow
+    void el.offsetWidth;
+    el.classList.add("flash");
+  }
+
+  function setLoading(btn, on){
+    if (!btn) return;
+    btn.classList.toggle("is-loading", !!on);
+    btn.disabled = !!on;
+  }
+
+  function withLoading(btn, fn, ms=220){
+    // micro loading state for clear functional feedback
+    setLoading(btn, true);
+    setTimeout(() => {
+      try { fn(); }
+      finally { setLoading(btn, false); }
+    }, ms);
+  }
+
+  // Ripple feedback for ALL interactive clicks (buttons/tabs/keys)
+  function addRipple(el, clientX, clientY){
+    const rect = el.getBoundingClientRect();
+    const x = clientX - rect.left;
+    const y = clientY - rect.top;
+
+    const r = document.createElement("span");
+    r.className = "ripple";
+    r.style.left = `${x}px`;
+    r.style.top = `${y}px`;
+    el.appendChild(r);
+    r.addEventListener("animationend", () => r.remove(), { once:true });
+  }
+
+  document.addEventListener("pointerdown", (e) => {
+    const el = e.target.closest("button, .tab, .key");
+    if (!el) return;
+    addRipple(el, e.clientX, e.clientY);
+  });
+
+  // ---------- Formatter ----------
+  const fmt = {
+    mode: "normal", // normal | sci
+    nf: new Intl.NumberFormat(undefined, { maximumSignificantDigits: 12 }),
+    toString(x){
+      if (!Number.isFinite(x)) return String(x);
+      if (this.mode === "sci"){
+        const s = x.toExponential(10);
+        const [m,e] = s.split("e");
+        const mm = m.replace(/(\.\d*?)0+$/,"$1").replace(/\.$/,"");
+        return `${mm}e${e}`;
+      }
+      return this.nf.format(x);
+    }
+  };
+
+  function isDigit(ch){ return ch >= "0" && ch <= "9"; }
+  function isLetter(ch){ return (ch >= "a" && ch <= "z") || (ch >= "A" && ch <= "Z"); }
+
+  // ---------- Calculator State ----------
+  let angleMode = "DEG";
+  let expr = "";
+  let lastAns = 0;
+
+  const exprEl = $("#expr");
+  const resEl  = $("#res");
+  const histEl = $("#history");
+
+  function escapeHtml(s){
+    return String(s).replace(/[&<>"']/g, (c)=>({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+  }
+
+  function pushHistory(e, r){
+    const div = document.createElement("div");
+    div.className = "item";
+    div.innerHTML = `<div class="e">${escapeHtml(e)}</div><div class="r">= ${escapeHtml(r)}</div>`;
+    div.addEventListener("click", () => {
+      switchTab("calc");
+      setExpr(e);
+      announce("Loaded from history", "success");
+    });
+    histEl.prepend(div);
+  }
+
+  function needsImplicitMultiply(prevChar, nextToken){
+    if (!prevChar) return false;
+    const prevIs = (isDigit(prevChar) || prevChar === "." || prevChar === ")" || prevChar === "!" || prevChar === "i");
+    const nextStartsNumber = (nextToken.length === 1 && isDigit(nextToken)) || nextToken === ".";
+    const nextIsConstOrFuncOrParen = ["pi","e","sin(","cos(","tan(","asin(","acos(","atan(","ln(","log(","sqrt(","abs(","exp(","("].includes(nextToken);
+    return prevIs && (nextStartsNumber || nextIsConstOrFuncOrParen || nextToken === "(");
+  }
+
+  function setExpr(s){
+    expr = s;
+    exprEl.textContent = expr || " ";
+    const preview = tryEval(expr);
+    if (preview.ok){
+      resEl.textContent = fmt.toString(preview.value);
+      $("#status").textContent = expr ? "Preview" : "Ready";
+    } else {
+      resEl.textContent = expr ? "…" : "0";
+      $("#status").textContent = "Ready";
+    }
+  }
+
+  function insertToken(tok){
+    if (tok === "ANS") tok = String(lastAns);
+    const prev = expr.slice(-1);
+    if (needsImplicitMultiply(prev, tok)) expr += "*";
+    expr += tok;
+    setExpr(expr);
+    announce(`Inserted: ${tok}`, "info");
+  }
+
+  function backspace(){
+    if (!expr) return;
+    expr = expr.slice(0, -1);
+    setExpr(expr);
+    announce("Deleted last character", "info");
+  }
+
+  function clearAll(){
+    expr = "";
+    setExpr(expr);
+    announce("Cleared", "success");
+  }
+
+  function toggleNeg(){
+    if (!expr){
+      setExpr("-");
+      announce("± toggled", "info");
+      return;
+    }
+    const m = expr.match(/(.*?)(-?\d+(\.\d+)?([eE][+-]?\d+)?)$/);
+    if (m){
+      const head = m[1];
+      const num = m[2];
+      const toggled = num.startsWith("-") ? num.slice(1) : "-" + num;
+      setExpr(head + toggled);
+      announce("± toggled", "info");
+      return;
+    }
+    insertToken("-");
+  }
+
+  // ---------- Parser/Evaluator ----------
+  const Functions = new Set(["sin","cos","tan","asin","acos","atan","ln","log","sqrt","abs","exp"]);
+  const Constants = { pi: Math.PI, e: Math.E };
+
+  function toRadians(x){ return angleMode === "DEG" ? x * Math.PI / 180 : x; }
+
+  function factorial(n){
+    if (!Number.isFinite(n)) return NaN;
+    if (Math.abs(n - Math.round(n)) > 1e-12) return NaN;
+    n = Math.round(n);
+    if (n < 0) return NaN;
+    if (n > 170) return Infinity;
+    let r = 1;
+    for (let k = 2; k <= n; k++) r *= k;
+    return r;
+  }
+
+  function tokenize(s){
+    const tokens = [];
+    let i = 0;
+    while (i < s.length){
+      const ch = s[i];
+      if (ch === " " || ch === "\t" || ch === "\n"){ i++; continue; }
+
+      if (isDigit(ch) || ch === "."){
+        let j = i;
+        while (j < s.length && (isDigit(s[j]) || s[j] === ".")) j++;
+        if (j < s.length && (s[j] === "e" || s[j] === "E")){
+          let k = j + 1;
+          if (k < s.length && (s[k] === "+" || s[k] === "-")) k++;
+          let hasExpDigits = false;
+          while (k < s.length && isDigit(s[k])){ k++; hasExpDigits = true; }
+          if (hasExpDigits) j = k;
+        }
+        tokens.push({ type:"num", value: parseFloat(s.slice(i, j)) });
+        i = j;
+        continue;
+      }
+
+      if (isLetter(ch)){
+        let j = i;
+        while (j < s.length && isLetter(s[j])) j++;
+        const name = s.slice(i, j).toLowerCase();
+        tokens.push({ type:"id", value: name });
+        i = j;
+        continue;
+      }
+
+      if ("+-*/^()!%".includes(ch)){
+        if (ch === "(" || ch === ")") tokens.push({ type:"paren", value: ch });
+        else tokens.push({ type:"op", value: ch });
+        i++;
+        continue;
+      }
+
+      throw new Error(`Unexpected character: "${ch}"`);
+    }
+    return tokens;
+  }
+
+  const OpInfo = {
+    "+": { prec: 1, assoc: "L", arity: 2 },
+    "-": { prec: 1, assoc: "L", arity: 2 },
+    "*": { prec: 2, assoc: "L", arity: 2 },
+    "/": { prec: 2, assoc: "L", arity: 2 },
+    "^": { prec: 4, assoc: "R", arity: 2 },
+    "neg": { prec: 3, assoc: "R", arity: 1 },
+    "!": { prec: 5, assoc: "L", arity: 1, postfix: true },
+    "%": { prec: 5, assoc: "L", arity: 1, postfix: true }
+  };
+
+  function shuntingYard(tokens){
+    const output = [];
+    const stack = [];
+    let prevType = "start";
+
+    for (const t of tokens){
+      if (t.type === "num"){
+        output.push(t);
+        prevType = "value";
+        continue;
+      }
+      if (t.type === "id"){
+        if (Functions.has(t.value)){
+          stack.push({ type:"fn", value:t.value });
+          prevType = "fn";
+        } else if (t.value in Constants){
+          output.push({ type:"num", value: Constants[t.value] });
+          prevType = "value";
+        } else {
+          throw new Error(`Unknown identifier: ${t.value}`);
+        }
+        continue;
+      }
+      if (t.type === "paren"){
+        if (t.value === "("){
+          stack.push(t);
+          prevType = "lparen";
+        } else {
+          while (stack.length && !(stack[stack.length-1].type === "paren" && stack[stack.length-1].value === "(")){
+            output.push(stack.pop());
+          }
+          if (!stack.length) throw new Error("Mismatched parentheses");
+          stack.pop();
+          if (stack.length && stack[stack.length-1].type === "fn"){
+            output.push(stack.pop());
+          }
+          prevType = "value";
+        }
+        continue;
+      }
+      if (t.type === "op"){
+        let op = t.value;
+        if (op === "-" && (prevType === "start" || prevType === "op" || prevType === "lparen" || prevType === "fn")){
+          op = "neg";
+        }
+        const info = OpInfo[op];
+        if (!info) throw new Error(`Unknown operator: ${op}`);
+
+        while (stack.length){
+          const top = stack[stack.length-1];
+          if (top.type === "fn"){
+            output.push(stack.pop());
+            continue;
+          }
+          if (top.type === "op"){
+            const topInfo = OpInfo[top.value];
+            const cond = (info.assoc === "L" && info.prec <= topInfo.prec) ||
+                         (info.assoc === "R" && info.prec <  topInfo.prec);
+            if (cond){
+              output.push(stack.pop());
+              continue;
+            }
+          }
+          break;
+        }
+        stack.push({ type:"op", value: op });
+        prevType = "op";
+        continue;
+      }
+      throw new Error("Bad token stream");
+    }
+
+    while (stack.length){
+      const t = stack.pop();
+      if (t.type === "paren") throw new Error("Mismatched parentheses");
+      output.push(t);
+    }
+    return output;
+  }
+
+  function evalRPN(rpn){
+    const st = [];
+    for (const t of rpn){
+      if (t.type === "num"){ st.push(t.value); continue; }
+      if (t.type === "fn"){
+        if (st.length < 1) throw new Error("Function missing argument");
+        const a = st.pop();
+        let v;
+        switch(t.value){
+          case "sin": v = Math.sin(toRadians(a)); break;
+          case "cos": v = Math.cos(toRadians(a)); break;
+          case "tan": v = Math.tan(toRadians(a)); break;
+          case "asin": v = angleMode === "DEG" ? (Math.asin(a) * 180 / Math.PI) : Math.asin(a); break;
+          case "acos": v = angleMode === "DEG" ? (Math.acos(a) * 180 / Math.PI) : Math.acos(a); break;
+          case "atan": v = angleMode === "DEG" ? (Math.atan(a) * 180 / Math.PI) : Math.atan(a); break;
+          case "ln": v = Math.log(a); break;
+          case "log": v = Math.log10(a); break;
+          case "sqrt": v = Math.sqrt(a); break;
+          case "abs": v = Math.abs(a); break;
+          case "exp": v = Math.exp(a); break;
+          default: throw new Error(`Unknown function: ${t.value}`);
+        }
+        st.push(v);
+        continue;
+      }
+      if (t.type === "op"){
+        const op = t.value;
+        const info = OpInfo[op];
+        if (info.arity === 1){
+          if (st.length < 1) throw new Error("Operator missing operand");
+          const a = st.pop();
+          let v;
+          if (op === "neg") v = -a;
+          else if (op === "!") v = factorial(a);
+          else if (op === "%") v = a / 100;
+          else throw new Error(`Unknown unary operator: ${op}`);
+          st.push(v);
+          continue;
+        }
+        if (info.arity === 2){
+          if (st.length < 2) throw new Error("Operator missing operands");
+          const b = st.pop();
+          const a = st.pop();
+          let v;
+          switch(op){
+            case "+": v = a + b; break;
+            case "-": v = a - b; break;
+            case "*": v = a * b; break;
+            case "/": v = a / b; break;
+            case "^": v = Math.pow(a, b); break;
+            default: throw new Error(`Unknown operator: ${op}`);
+          }
+          st.push(v);
+          continue;
+        }
+      }
+      throw new Error("Bad RPN token");
+    }
+    if (st.length !== 1) throw new Error("Invalid expression");
+    return st[0];
+  }
+
+  function preprocessImplicitMultiplication(s){
+    const isValueEnd = (c) => isDigit(c) || c === "." || c === ")" || c === "!" ;
+    const isValueStart = (c) => isDigit(c) || c === "." || c === "(" || isLetter(c);
+    let out = "";
+    for (let i=0;i<s.length;i++){
+      const a = s[i];
+      const b = s[i+1];
+      out += a;
+      if (!b) continue;
+      if (isValueEnd(a) && isValueStart(b)){
+        if ((a === "e" || a === "E") && (b === "+" || b === "-")) continue;
+        if (isLetter(a) && isLetter(b)) continue;
+        out += "*";
+      }
+    }
+    return out;
+  }
+
+  function evaluateExpression(s){
+    const cleaned = preprocessImplicitMultiplication(s);
+    const tokens = tokenize(cleaned);
+    const rpn = shuntingYard(tokens);
+    return evalRPN(rpn);
+  }
+
+  function tryEval(s){
+    try{
+      if (!s || !s.trim()) return { ok:true, value: 0 };
+      return { ok:true, value: evaluateExpression(s) };
+    }catch(err){
+      return { ok:false, error: err?.message || String(err) };
+    }
+  }
+
+  function doEval(){
+    const out = tryEval(expr);
+    if (!out.ok){
+      announce(`Error: ${out.error}`, "error");
+      resEl.textContent = "Error";
+      return;
+    }
+    lastAns = out.value;
+    const rStr = fmt.toString(out.value);
+    resEl.textContent = rStr;
+    flash($(".display"));
+    pushHistory(expr || "0", rStr);
+    announce("Evaluated", "success");
+  }
+
+  // ---------- Tabs ----------
+  function switchTab(tab){
+    $$(".tab").forEach(b => b.setAttribute("aria-selected", String(b.dataset.tab === tab)));
+    $$(".view").forEach(v => v.classList.remove("active"));
+    $(`#view-${tab}`).classList.add("active");
+    $("#sectionTitle").textContent = tab === "calc" ? "Calculator" : (tab === "conv" ? "Converters" : "Tools");
+    announce(tab === "calc" ? "Calculator ready" : tab === "conv" ? "Converters ready" : "Tools ready", "info");
+  }
+  $$(".tab").forEach(b => b.addEventListener("click", () => switchTab(b.dataset.tab)));
+
+  // ---------- Theme toggle ----------
+  $("#themeBtn").addEventListener("click", (e) => {
+    const next = app.getAttribute("data-theme") === "dark" ? "light" : "dark";
+    app.setAttribute("data-theme", next);
+    announce(`Theme: ${next}`, "success");
+  });
+
+  // ---------- Angle + Format toggles ----------
+  function setAngle(mode){
+    angleMode = mode;
+    $("#degBtn").setAttribute("aria-pressed", String(mode === "DEG"));
+    $("#radBtn").setAttribute("aria-pressed", String(mode === "RAD"));
+    setExpr(expr);
+    announce(`Angle mode: ${mode}`, "success");
+  }
+  $("#degBtn").addEventListener("click", () => setAngle("DEG"));
+  $("#radBtn").addEventListener("click", () => setAngle("RAD"));
+
+  function setFormat(mode){
+    fmt.mode = mode;
+    $("#fmtNormBtn").setAttribute("aria-pressed", String(mode === "normal"));
+    $("#fmtSciBtn").setAttribute("aria-pressed", String(mode === "sci"));
+    setExpr(expr);
+    announce(`Format: ${mode}`, "success");
+  }
+  $("#fmtNormBtn").addEventListener("click", () => setFormat("normal"));
+  $("#fmtSciBtn").addEventListener("click", () => setFormat("sci"));
+
+  // ---------- Keypad ----------
+  $("#keypad").addEventListener("click", (e) => {
+    const btn = e.target.closest("button");
+    if (!btn) return;
+    const ins = btn.dataset.insert;
+    const act = btn.dataset.action;
+
+    if (ins != null){ insertToken(ins); return; }
+    if (act === "back") backspace();
+    else if (act === "clear") clearAll();
+    else if (act === "eval") doEval();
+    else if (act === "neg") toggleNeg();
+    else if (act === "ans") insertToken("ANS");
+    else if (act === "copy") {
+      const out = tryEval(expr);
+      const txt = out.ok ? fmt.toString(out.value) : "";
+      if (!txt){ announce("Nothing to copy", "error"); return; }
+      navigator.clipboard?.writeText(txt).then(
+        () => announce("Copied result", "success"),
+        () => announce("Copy failed (permission)", "error")
+      );
+    }
+  });
+
+  // ---------- Keyboard ----------
+  window.addEventListener("keydown", (e) => {
+    if (!$("#view-calc").classList.contains("active")) return;
+
+    if (e.key === "Enter"){ e.preventDefault(); doEval(); return; }
+    if (e.key === "Backspace"){ e.preventDefault(); backspace(); return; }
+    if (e.key === "Escape"){ e.preventDefault(); clearAll(); return; }
+
+    const allowed = "0123456789.+-*/^()";
+    if (allowed.includes(e.key)){ insertToken(e.key); return; }
+
+    if (isLetter(e.key)){
+      expr += e.key;
+      setExpr(expr);
+      announce(`Typed: ${e.key}`, "info");
+    }
+  });
+
+  // ---------- History actions ----------
+  $("#clearHistory").addEventListener("click", (e) => {
+    const btn = e.currentTarget;
+    withLoading(btn, () => {
+      histEl.innerHTML = "";
+      announce("History cleared", "success");
+    });
+  });
+
+  $("#copyExpr").addEventListener("click", (e) => {
+    const btn = e.currentTarget;
+    withLoading(btn, () => {
+      const txt = expr || "";
+      if (!txt){ announce("Expression is empty", "error"); return; }
+      navigator.clipboard?.writeText(txt).then(
+        () => announce("Copied expression", "success"),
+        () => announce("Copy failed (permission)", "error")
+      );
+    });
+  });
+
+  // ---------- Converters ----------
+  const conv = {
+    categories: {
+      Length: { base: "m", units: { mm:0.001, cm:0.01, m:1, km:1000, in:0.0254, ft:0.3048, yd:0.9144, mi:1609.344 } },
+      Mass: { base: "kg", units: { mg:1e-6, g:1e-3, kg:1, t:1000, oz:0.028349523125, lb:0.45359237 } },
+      Time: { base: "s", units: { ms:0.001, s:1, min:60, h:3600, day:86400 } },
+      Speed: { base: "m/s", units: { "m/s":1, "km/h":1000/3600, mph:1609.344/3600, knot:1852/3600 } },
+      Area: { base: "m^2", units: { "cm^2":1e-4, "m^2":1, "km^2":1e6, ha:10000, acre:4046.8564224, "ft^2":0.09290304 } },
+      Volume: { base: "L", units: { mL:0.001, L:1, "m^3":1000, "cm^3":0.001, gal:3.785411784, qt:0.946352946, "ft^3":28.316846592 } },
+      Pressure: { base: "Pa", units: { Pa:1, kPa:1000, bar:100000, atm:101325, psi:6894.757293168, mmHg:133.322387415 } },
+      Energy: { base: "J", units: { J:1, kJ:1000, cal:4.184, kcal:4184, Wh:3600, kWh:3.6e6, eV:1.602176634e-19 } },
+      Temperature: { special:true, units: { C:"C", F:"F", K:"K" } },
+      Data: { base:"B", units: { B:1, KB:1e3, MB:1e6, GB:1e9, TB:1e12, KiB:1024, MiB:1024**2, GiB:1024**3, TiB:1024**4 } },
+      Angle: { base:"rad", units: { rad:1, deg:Math.PI/180, grad:Math.PI/200 } }
+    }
+  };
+
+  const convCat = $("#convCat");
+  const convFrom = $("#convFrom");
+  const convTo = $("#convTo");
+  const convValue = $("#convValue");
+  const convOut = $("#convOut");
+
+  function fillSelect(select, options){
+    select.innerHTML = "";
+    for (const opt of options){
+      const o = document.createElement("option");
+      o.value = opt;
+      o.textContent = opt;
+      select.appendChild(o);
+    }
+  }
+
+  function parseNumInput(s){
+    const cleaned = String(s ?? "").trim().replace(/,/g,"");
+    if (!cleaned) return NaN;
+    return Number(cleaned);
+  }
+
+  function convertTemperature(value, from, to){
+    let c;
+    if (from === "C") c = value;
+    else if (from === "F") c = (value - 32) * 5/9;
+    else if (from === "K") c = value - 273.15;
+    else return NaN;
+
+    if (to === "C") return c;
+    if (to === "F") return c * 9/5 + 32;
+    if (to === "K") return c + 273.15;
+    return NaN;
+  }
+
+  function convertNow({quiet=false} = {}){
+    const catName = convCat.value;
+    const cat = conv.categories[catName];
+    const v = parseNumInput(convValue.value);
+
+    if (!Number.isFinite(v)){
+      convOut.textContent = "Enter a valid number.";
+      flash(convOut);
+      if (!quiet) announce("Converter: invalid number", "error");
+      return;
+    }
+
+    const from = convFrom.value;
+    const to = convTo.value;
+
+    let out;
+    if (cat.special && catName === "Temperature"){
+      out = convertTemperature(v, from, to);
+    } else {
+      const fFrom = cat.units[from];
+      const fTo = cat.units[to];
+      out = (v * fFrom) / fTo;
+    }
+
+    if (!Number.isFinite(out)){
+      convOut.textContent = "Conversion error.";
+      flash(convOut);
+      if (!quiet) announce("Converter: error", "error");
+      return;
+    }
+
+    convOut.textContent = `${fmt.toString(v)} ${from}  =  ${fmt.toString(out)} ${to}`;
+    flash(convOut);
+    if (!quiet) announce("Converted", "success");
+  }
+
+  function refreshConvUnits(){
+    const cat = conv.categories[convCat.value];
+    const units = Object.keys(cat.units);
+    fillSelect(convFrom, units);
+    fillSelect(convTo, units);
+    convFrom.value = units[0];
+    convTo.value = units[1] || units[0];
+    convertNow({quiet:true});
+  }
+
+  function initConverters(){
+    fillSelect(convCat, Object.keys(conv.categories));
+    convCat.value = "Length";
+    refreshConvUnits();
+    convValue.value = "1";
+    convertNow({quiet:true});
+  }
+
+  convCat.addEventListener("change", () => { refreshConvUnits(); announce(`Converter: ${convCat.value}`, "info"); });
+  convFrom.addEventListener("change", () => convertNow({quiet:true}));
+  convTo.addEventListener("change", () => convertNow({quiet:true}));
+  convValue.addEventListener("input", () => convertNow({quiet:true}));
+
+  $("#convBtn").addEventListener("click", (e) => {
+    const btn = e.currentTarget;
+    withLoading(btn, () => convertNow({quiet:false}));
+  });
+
+  $("#convSwap").addEventListener("click", (e) => {
+    const btn = e.currentTarget;
+    withLoading(btn, () => {
+      const a = convFrom.value;
+      convFrom.value = convTo.value;
+      convTo.value = a;
+      convertNow({quiet:false});
+      announce("Swapped", "success");
+    });
+  });
+
+  // ---------- Tools ----------
+  function parseMaybe(x){
+    const v = parseNumInput(x);
+    return Number.isFinite(v) ? v : null;
+  }
+
+  $("#quadBtn").addEventListener("click", (e) => {
+    const btn = e.currentTarget;
+    withLoading(btn, () => {
+      const a = parseMaybe($("#qa").value);
+      const b = parseMaybe($("#qb").value);
+      const c = parseMaybe($("#qc").value);
+
+      if (a == null || b == null || c == null){
+        $("#quadOut").textContent = "Enter a, b, c.";
+        flash($("#quadOut"));
+        announce("Quadratic: missing input", "error");
+        return;
+      }
+
+      if (a === 0){
+        if (b === 0){
+          $("#quadOut").textContent = (c === 0) ? "Infinite solutions." : "No solution (0x + c = 0).";
+        } else {
+          const x = -c / b;
+          $("#quadOut").textContent = `Linear case: x = ${fmt.toString(x)}`;
+        }
+        flash($("#quadOut"));
+        announce("Quadratic: solved", "success");
+        return;
+      }
+
+      const D = b*b - 4*a*c;
+      const twoA = 2*a;
+
+      if (D >= 0){
+        const sqrtD = Math.sqrt(D);
+        const x1 = (-b + sqrtD) / twoA;
+        const x2 = (-b - sqrtD) / twoA;
+        $("#quadOut").textContent =
+`Discriminant D = ${fmt.toString(D)}
+x₁ = ${fmt.toString(x1)}
+x₂ = ${fmt.toString(x2)}`;
+      } else {
+        const re = (-b) / twoA;
+        const im = Math.sqrt(-D) / Math.abs(twoA);
+        $("#quadOut").textContent =
+`Discriminant D = ${fmt.toString(D)}
+x₁ = ${fmt.toString(re)} + ${fmt.toString(im)}i
+x₂ = ${fmt.toString(re)} - ${fmt.toString(im)}i`;
+      }
+      flash($("#quadOut"));
+      announce("Quadratic: solved", "success");
+    });
+  });
+
+  function median(sorted){
+    const n = sorted.length;
+    if (n === 0) return NaN;
+    const mid = Math.floor(n/2);
+    return (n % 2 === 1) ? sorted[mid] : (sorted[mid-1] + sorted[mid]) / 2;
+  }
+
+  $("#statsBtn").addEventListener("click", (e) => {
+    const btn = e.currentTarget;
+    withLoading(btn, () => {
+      const raw = $("#statsIn").value.trim();
+      if (!raw){
+        $("#statsOut").textContent = "Enter some numbers.";
+        flash($("#statsOut"));
+        announce("Stats: empty input", "error");
+        return;
+      }
+
+      const parts = raw.split(/[\s,]+/).filter(Boolean);
+      const nums = parts.map(Number).filter(Number.isFinite);
+      if (nums.length === 0){
+        $("#statsOut").textContent = "No valid numbers found.";
+        flash($("#statsOut"));
+        announce("Stats: invalid input", "error");
+        return;
+      }
+
+      const n = nums.length;
+      const sum = nums.reduce((a,b)=>a+b,0);
+      const mean = sum / n;
+      const sorted = [...nums].sort((a,b)=>a-b);
+      const med = median(sorted);
+
+      const varPop = nums.reduce((acc,x)=>acc + (x-mean)**2, 0) / n;
+      const stdPop = Math.sqrt(varPop);
+
+      const varSample = n > 1 ? nums.reduce((acc,x)=>acc + (x-mean)**2, 0) / (n-1) : NaN;
+      const stdSample = Number.isFinite(varSample) ? Math.sqrt(varSample) : NaN;
+
+      $("#statsOut").textContent =
+`Count n = ${n}
+Sum = ${fmt.toString(sum)}
+Mean = ${fmt.toString(mean)}
+Median = ${fmt.toString(med)}
+Std Dev (population) = ${fmt.toString(stdPop)}
+Std Dev (sample) = ${Number.isFinite(stdSample) ? fmt.toString(stdSample) : "—"}`;
+      flash($("#statsOut"));
+      announce("Stats: computed", "success");
+    });
+  });
+
+  $("#statsClear").addEventListener("click", (e) => {
+    const btn = e.currentTarget;
+    withLoading(btn, () => {
+      $("#statsIn").value = "";
+      $("#statsOut").textContent = "—";
+      flash($("#statsOut"));
+      announce("Stats: cleared", "success");
+    });
+  });
+
+  $("#ohmBtn").addEventListener("click", (e) => {
+    const btn = e.currentTarget;
+    withLoading(btn, () => {
+      const V = parseMaybe($("#ov").value);
+      const I = parseMaybe($("#oi").value);
+      const R = parseMaybe($("#or").value);
+
+      const missing = [V,I,R].filter(v => v == null).length;
+      if (missing !== 1){
+        $("#ohmOut").textContent = "Leave exactly ONE field blank to solve for it.";
+        flash($("#ohmOut"));
+        announce("Ohm: need exactly one blank", "error");
+        return;
+      }
+
+      if (V == null){
+        const v = I * R;
+        $("#ohmOut").textContent = `V = I·R = ${fmt.toString(I)} · ${fmt.toString(R)} = ${fmt.toString(v)} V`;
+        flash($("#ohmOut"));
+        announce("Ohm: solved V", "success");
+        return;
+      }
+      if (I == null){
+        const i = V / R;
+        $("#ohmOut").textContent = `I = V/R = ${fmt.toString(V)} / ${fmt.toString(R)} = ${fmt.toString(i)} A`;
+        flash($("#ohmOut"));
+        announce("Ohm: solved I", "success");
+        return;
+      }
+      if (R == null){
+        const r = V / I;
+        $("#ohmOut").textContent = `R = V/I = ${fmt.toString(V)} / ${fmt.toString(I)} = ${fmt.toString(r)} Ω`;
+        flash($("#ohmOut"));
+        announce("Ohm: solved R", "success");
+        return;
+      }
+    });
+  });
+
+  // ---------- Init ----------
+  setExpr("");
+  initConverters();
+  announce("Ready", "success");
+})();
+</script>
+</body>
+</html>
